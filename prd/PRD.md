@@ -273,7 +273,8 @@ internal/output/      filename sanitization, collision handling, .part + rename
 internal/mdns/        Advertiser interface; dnssd (exec), avahi (D-Bus), builtin
 internal/web/         status page, icons (embed.FS)
 testdata/             raster/jpeg/pdf fixtures, golden IPP responses
-docs/                 PRD, design notes
+prd/                  product requirement documents (this PRD)
+docs/                 design notes, conformance exceptions
 ```
 
 ### Dependencies (candidates, confirmed in M0)
