@@ -90,3 +90,18 @@ jobs:
         with:
           name: air-hole-binaries
           path: dist/
+
+  # The single required status check for main (ruleset "no commit stright to
+  # main" requires "ci"): passes only when every job above passed.
+  ci:
+    name: ci
+    if: always()
+    needs: [test, smoke, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: all jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
