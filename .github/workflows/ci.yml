@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet.
+      - name: checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -race ./...
+      - name: fuzz (short)
+        run: |
+          go test -run XXX -fuzz FuzzServeIPP -fuzztime 20s ./internal/ipp/
+          go test -run XXX -fuzz FuzzSanitizeJobName -fuzztime 10s ./internal/output/
+
+  smoke:
+    name: ipptool end-to-end
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet.
+      - name: checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: install ipptool and PDF viewers for the viewability gate
+        run: sudo apt-get update && sudo apt-get install -y cups-ipp-utils qpdf poppler-utils mupdf-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: install pdf.js
+        run: npm install --no-save --no-package-lock pdfjs-dist
+      - name: smoke test
+        run: make smoke
+
+  build:
+    name: cross-compile
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet.
+      - name: checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: air-hole-binaries
+          path: dist/
+
+  # The single required status check for main (ruleset "no commit stright to
+  # main" requires "ci"): passes only when every job above passed.
+  ci:
+    name: ci
+    if: always()
+    needs: [test, smoke, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: all jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

@@ -1,0 +1,402 @@
+{
+    REQUEST-ID 1
+    VERSION 2.0
+    STATUS successful-ok
+
+    GROUP operation-attributes-tag
+    ATTR "attributes-charset" charset: utf-8
+    ATTR "attributes-natural-language" naturalLanguage: en
+
+    GROUP printer-attributes-tag
+    ATTR "charset-configured" charset: utf-8
+    ATTR "charset-supported" charset: utf-8
+    ATTR "color-supported" boolean: true
+    ATTR "finishings-default" enum: 3
+    ATTR "finishings-supported" enum: 3
+    ATTR "compression-supported" keyword: none gzip
+    ATTR "copies-default" integer: 1
+    ATTR "copies-supported" rangeOfInteger: 1-1
+    ATTR "document-format-default" mimeMediaType: application/octet-stream
+    ATTR "document-format-supported" mimeMediaType: application/pdf image/urf image/pwg-raster image/jpeg application/octet-stream
+    ATTR "generated-natural-language-supported" naturalLanguage: en
+    ATTR "identify-actions-default" keyword: display
+    ATTR "identify-actions-supported" keyword: display
+    ATTR "ipp-features-supported" keyword: ipp-everywhere
+    ATTR "ipp-versions-supported" keyword: 1.1 2.0
+    ATTR "job-creation-attributes-supported" keyword: copies document-format job-name media media-col orientation-requested output-bin print-color-mode page-ranges print-content-optimize print-quality print-scaling printer-resolution sides
+    ATTR "job-ids-supported" boolean: true
+    ATTR "jpeg-k-octets-supported" rangeOfInteger: 0-1048576
+    ATTR "jpeg-x-dimension-supported" rangeOfInteger: 0-16384
+    ATTR "jpeg-y-dimension-supported" rangeOfInteger: 1-16384
+    ATTR "media-bottom-margin-supported" integer: 0 423
+    ATTR "media-left-margin-supported" integer: 0 423
+    ATTR "media-right-margin-supported" integer: 0 423
+    ATTR "media-top-margin-supported" integer: 0 423
+    ATTR "media-col-database" collection: {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21000
+            MEMBER "y-dimension" integer: 29700
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21000
+            MEMBER "y-dimension" integer: 29700
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 14800
+            MEMBER "y-dimension" integer: 21000
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 14800
+            MEMBER "y-dimension" integer: 21000
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 29700
+            MEMBER "y-dimension" integer: 42000
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 29700
+            MEMBER "y-dimension" integer: 42000
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21590
+            MEMBER "y-dimension" integer: 27940
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21590
+            MEMBER "y-dimension" integer: 27940
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21590
+            MEMBER "y-dimension" integer: 35560
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21590
+            MEMBER "y-dimension" integer: 35560
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 27940
+            MEMBER "y-dimension" integer: 43180
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 27940
+            MEMBER "y-dimension" integer: 43180
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 10160
+            MEMBER "y-dimension" integer: 15240
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 10160
+            MEMBER "y-dimension" integer: 15240
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 12700
+            MEMBER "y-dimension" integer: 17780
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 12700
+            MEMBER "y-dimension" integer: 17780
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 10000
+            MEMBER "y-dimension" integer: 15000
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 10000
+            MEMBER "y-dimension" integer: 15000
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    ATTR "media-col-default" collection: {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21000
+            MEMBER "y-dimension" integer: 29700
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    ATTR "media-col-ready" collection: {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21000
+            MEMBER "y-dimension" integer: 29700
+        }
+        MEMBER "media-bottom-margin" integer: 0
+        MEMBER "media-left-margin" integer: 0
+        MEMBER "media-right-margin" integer: 0
+        MEMBER "media-top-margin" integer: 0
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    {
+        MEMBER "media-size" collection: {
+            MEMBER "x-dimension" integer: 21000
+            MEMBER "y-dimension" integer: 29700
+        }
+        MEMBER "media-bottom-margin" integer: 423
+        MEMBER "media-left-margin" integer: 423
+        MEMBER "media-right-margin" integer: 423
+        MEMBER "media-top-margin" integer: 423
+        MEMBER "media-source" keyword: auto
+        MEMBER "media-type" keyword: stationery
+    }
+    ATTR "media-col-supported" keyword: media-bottom-margin media-left-margin media-right-margin media-size media-source media-top-margin media-type
+    ATTR "media-default" keyword: iso_a4_210x297mm
+    ATTR "media-ready" keyword: iso_a4_210x297mm
+    ATTR "media-size-supported" collection: {
+        MEMBER "x-dimension" integer: 21000
+        MEMBER "y-dimension" integer: 29700
+    }
+    {
+        MEMBER "x-dimension" integer: 14800
+        MEMBER "y-dimension" integer: 21000
+    }
+    {
+        MEMBER "x-dimension" integer: 29700
+        MEMBER "y-dimension" integer: 42000
+    }
+    {
+        MEMBER "x-dimension" integer: 21590
+        MEMBER "y-dimension" integer: 27940
+    }
+    {
+        MEMBER "x-dimension" integer: 21590
+        MEMBER "y-dimension" integer: 35560
+    }
+    {
+        MEMBER "x-dimension" integer: 27940
+        MEMBER "y-dimension" integer: 43180
+    }
+    {
+        MEMBER "x-dimension" integer: 10160
+        MEMBER "y-dimension" integer: 15240
+    }
+    {
+        MEMBER "x-dimension" integer: 12700
+        MEMBER "y-dimension" integer: 17780
+    }
+    {
+        MEMBER "x-dimension" integer: 10000
+        MEMBER "y-dimension" integer: 15000
+    }
+    ATTR "media-source-supported" keyword: auto
+    ATTR "media-supported" keyword: iso_a4_210x297mm iso_a5_148x210mm iso_a3_297x420mm na_letter_8.5x11in na_legal_8.5x14in na_ledger_11x17in na_index-4x6_4x6in na_5x7_5x7in om_small-photo_100x150mm
+    ATTR "media-type-supported" keyword: stationery
+    ATTR "multiple-document-handling-supported" keyword: separate-documents-uncollated-copies
+    ATTR "multiple-document-jobs-supported" boolean: false
+    ATTR "multiple-operation-time-out" integer: 60
+    ATTR "multiple-operation-time-out-action" keyword: abort-job
+    ATTR "natural-language-configured" naturalLanguage: en
+    ATTR "operations-supported" enum: 2 4 5 6 8 9 10 11 57 59 60
+    ATTR "orientation-requested-default" no-value: 
+    ATTR "orientation-requested-supported" enum: 3 4 5 6
+    ATTR "output-bin-default" keyword: face-up
+    ATTR "output-bin-supported" keyword: face-up
+    ATTR "overrides-supported" keyword: document-number document-numbers pages
+    ATTR "page-ranges-supported" boolean: true
+    ATTR "pages-per-minute" integer: 60
+    ATTR "pages-per-minute-color" integer: 60
+    ATTR "pdf-k-octets-supported" rangeOfInteger: 0-1048576
+    ATTR "pdf-versions-supported" keyword: adobe-1.3 adobe-1.4 adobe-1.5 adobe-1.6 adobe-1.7 iso-32000-1_2008
+    ATTR "pdl-override-supported" keyword: attempted
+    ATTR "preferred-attributes-supported" boolean: false
+    ATTR "print-color-mode-default" keyword: auto
+    ATTR "print-color-mode-supported" keyword: auto color monochrome
+    ATTR "print-content-optimize-default" keyword: auto
+    ATTR "print-content-optimize-supported" keyword: auto graphic photo text text-and-graphic
+    ATTR "print-quality-default" enum: 4
+    ATTR "print-quality-supported" enum: 3 4 5
+    ATTR "print-rendering-intent-default" keyword: auto
+    ATTR "print-rendering-intent-supported" keyword: auto
+    ATTR "print-scaling-default" keyword: auto
+    ATTR "print-scaling-supported" keyword: auto auto-fit fill fit none
+    ATTR "printer-config-change-date-time" dateTime: 2000-01-01T00:00:00Z
+    ATTR "printer-config-change-time" integer: 1
+    ATTR "printer-current-time" dateTime: 2000-01-01T00:00:00Z
+    ATTR "printer-device-id" textWithoutLanguage: MFG:air-hole;MDL:PDF Printer;CMD:PDF,URF,PWGRaster,JPEG;
+    ATTR "printer-dns-sd-name" nameWithoutLanguage: air-hole @ test
+    ATTR "printer-firmware-name" nameWithoutLanguage: air-hole
+    ATTR "printer-firmware-string-version" textWithoutLanguage: test
+    ATTR "printer-firmware-version" octetString: 74657374
+    ATTR "printer-geo-location" unknown: 
+    ATTR "printer-get-attributes-supported" keyword: document-format
+    ATTR "printer-icons" uri: http://localhost:8631/icon-48.png http://localhost:8631/icon-128.png http://localhost:8631/icon-512.png
+    ATTR "printer-info" textWithoutLanguage: air-hole @ test
+    ATTR "printer-input-tray" octetString: 747970653d6f746865723b6d65646961666565643d303b6d6564696178666565643d303b6d617863617061636974793d2d323b6c6576656c3d2d323b7374617475733d303b6e616d653d6175746f3b
+    ATTR "printer-is-accepting-jobs" boolean: true
+    ATTR "printer-kind" keyword: document photo
+    ATTR "printer-location" textWithoutLanguage: 
+    ATTR "printer-make-and-model" textWithoutLanguage: air-hole PDF Printer
+    ATTR "printer-more-info" uri: http://localhost:8631/
+    ATTR "printer-name" nameWithoutLanguage: air-hole @ test
+    ATTR "printer-organization" textWithoutLanguage: 
+    ATTR "printer-organizational-unit" textWithoutLanguage: 
+    ATTR "printer-output-tray" octetString: 747970653d756e52656d6f7661626c6542696e3b6d617863617061636974793d2d323b72656d61696e696e673d2d323b7374617475733d303b6e616d653d666163652d75703b737461636b696e676f726465723d6669727374546f4c6173743b7061676564656c69766572793d6661636555703b
+    ATTR "printer-resolution-default" resolution: 300x300dpi
+    ATTR "printer-resolution-supported" resolution: 300x300dpi
+    ATTR "printer-state" enum: 3
+    ATTR "printer-state-change-date-time" dateTime: 2000-01-01T00:00:00Z
+    ATTR "printer-state-change-time" integer: 0
+    ATTR "printer-state-message" textWithoutLanguage: Ready to save jobs as PDF
+    ATTR "printer-state-reasons" keyword: none
+    ATTR "printer-supply" octetString: 696e6465783d313b636c6173733d756e6b6e6f776e3b747970653d6f746865723b756e69743d70657263656e743b6c6576656c3d3130303b636f6c6f72616e746e616d653d756e6b6e6f776e3b
+    ATTR "printer-supply-description" textWithoutLanguage: Disk space
+    ATTR "printer-supply-info-uri" uri: http://localhost:8631/
+    ATTR "printer-up-time" integer: 0
+    ATTR "printer-uri-supported" uri: ipp://localhost:8631/ipp/print
+    ATTR "printer-uuid" uri: urn:uuid:4425d9d5-a04e-50eb-b21a-da5f9728ed3e
+    ATTR "pwg-raster-document-resolution-supported" resolution: 300x300dpi
+    ATTR "pwg-raster-document-sheet-back" keyword: normal
+    ATTR "pwg-raster-document-type-supported" keyword: srgb_8 sgray_8
+    ATTR "queued-job-count" integer: 0
+    ATTR "sides-default" keyword: one-sided
+    ATTR "sides-supported" keyword: one-sided
+    ATTR "uri-authentication-supported" keyword: none
+    ATTR "uri-security-supported" keyword: none
+    ATTR "urf-supported" keyword: V1.4 W8 SRGB24 CP1 RS300 IS1 MT1
+    ATTR "which-jobs-supported" keyword: completed not-completed all
+}
