@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -234,6 +235,11 @@ func TestBackendsIncludesBuiltin(t *testing.T) {
 // TestBuiltinMulticast runs the responder on a private port and queries it
 // over real multicast. Skipped when the host has no usable interface.
 func TestBuiltinMulticast(t *testing.T) {
+	// The built-in responder is the Linux fallback; macOS always uses the
+	// system mDNSResponder, and its CI runners don't loop multicast back.
+	if runtime.GOOS != "linux" {
+		t.Skip("built-in responder is used on Linux only")
+	}
 	old := builtinPort
 	builtinPort = 35353
 	defer func() { builtinPort = old }()
