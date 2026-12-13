@@ -22,7 +22,7 @@ Phones and tablets can "print" to any AirPrint printer on the LAN, but there's n
 
 ## 2. Solution summary
 
-`airhole` is a single binary you run **on demand from a terminal** on macOS or Linux. While it runs, it advertises itself on the local network as an AirPrint / IPP Everywhere printer. Every job it receives is written as a PDF into the current directory, and the file path is logged. The client sends whatever format it chooses (PDF, Apple raster, PWG raster or JPEG). airhole doesn't prefer or assume any of them, and the saved PDF always contains exactly what was sent. Ctrl+C withdraws the printer from the network and exits. There's no daemon, no install step and no root.
+`airhole` is a single binary you run **on demand from a terminal** on macOS or Linux. While it runs, it advertises itself on the local network as an AirPrint / IPP Everywhere printer. Every job it receives is written as a PDF into the current directory, and the file path is logged. The client sends whatever format it chooses (PDF, Apple raster, PWG raster or JPEG). The result is always a PDF that standard apps open and display: a PDF stays as it is, a JPEG is printed as a page, and raster pages become PDF pages. Ctrl+C withdraws the printer from the network and exits. There's no daemon, no install step and no root.
 
 ```
 $ cd ~/Desktop/receipts && airhole
@@ -44,7 +44,7 @@ Withdrawn from network. 2 jobs saved.
 ### Goals (v1)
 
 1. **Zero-setup discovery.** The printer appears in the iOS/iPadOS/macOS print dialog within about 5 s of starting `airhole`, with no pairing or configuration on the client.
-2. **Every job becomes a PDF holding exactly what was sent.** airhole is format-agnostic: the client picks the format, and airhole never asks for or assumes a particular one. A PDF is saved byte-for-byte. Raster and JPEG are wrapped into a PDF losslessly, with no re-encoding and no re-rendering.
+2. **Every job becomes a viewable PDF.** Whatever the client sent, the saved file opens in standard PDF apps (Preview, Acrobat Reader, browser viewers, Evince/Okular) and shows what was printed. The client picks the format. airhole converts, re-encodes or re-renders whenever that's needed for the PDF to be viewable, and keeps a client's PDF unchanged when it already is.
 3. **On-demand console UX.** It runs in the foreground, logs one line per job and exits cleanly on Ctrl+C. Nothing is left behind (no services, no config files, no stale printer entries on the LAN).
 4. **One static binary** for darwin/linux × amd64/arm64 with no runtime dependencies beyond what the OS ships.
 5. **Standards-compliant enough** to pass the IPP Everywhere `ipptool` test suite, which also makes it work from Android (Mopria / Default Print Service).
@@ -82,7 +82,8 @@ Decisions made with the product owner while writing this PRD:
 | Distribution? | **GitHub Releases only** (prebuilt binaries + checksums) | No Homebrew tap. `go install` works but isn't documented as the primary path. macOS quarantine has to be handled in the docs (§11). |
 | File naming? | **`<YYYY-MM-DD_HHMMSS>_<job-name>.pdf`** | Sorts chronologically, keeps the document title, can't collide except within the same second (then gets a `_2` suffix). |
 | Post-save actions (`--open`, `--exec`, notification)? | **None in v1.** Log the path only. | Candidates in §13. |
-| Which format do clients have to send? | **Whatever they choose.** airhole has no preference. | Every advertised format is accepted on equal terms and wrapped as PDF. No `document-format-preferred` is advertised. What the PDF contains depends on what the client sent (a vector PDF stays vector; a raster job is saved as page images). |
+| Which format do clients send, and what's in the saved file? | **Whatever they choose; the output is always a PDF that standard apps can open and display.** | No format is preferred (no `document-format-preferred`). Viewability is the hard requirement, and converting or re-rendering is allowed whenever it's needed. PDF stays the same, JPEG is printed as a page, raster pages become PDF pages (F-H0). |
+| What if an incoming PDF won't open in standard apps? | **Make it viewable (repair or re-render). If that's impossible, fail the job.** | The client shows a print error and can retry. Nothing unviewable is written to the output dir (F-H2). |
 | Client verification targets? | **iOS/iPadOS, macOS, Android** | Linux CUPS desktops and Windows aren't verified in v1, but should work because they follow the same standard. |
 
 ## 6. Functional requirements
@@ -152,6 +153,7 @@ Decisions made with the product owner while writing this PRD:
   | `print-color-mode-supported` | `auto`, `color`, `monochrome` (default `auto`) |
   | `sides-supported` | `one-sided` |
   | `copies-supported` | `1-1` (a PDF has no copies; this avoids silently dropping a request) |
+| `print-scaling-supported` | `auto`, `fit`, `fill`, `none` (default `auto`) |
   | `printer-resolution-supported` | 300 dpi (raster paths only) |
   | `pwg-raster-document-type-supported` | `srgb_8`, `sgray_8` |
   | `pwg-raster-document-resolution-supported` | 300 dpi |
@@ -165,14 +167,29 @@ Decisions made with the product owner while writing this PRD:
 
 ### 6.3 Document handling
 
-- **F-H0** **Format-agnostic.** All formats in `document-format-supported` are first-class, and the client decides which one to send. Whatever the format, the result is a single PDF holding exactly the sent content (F-H2–F-H4), and the content is never altered, re-rendered or re-compressed lossily. The log line shows the format that was received.
+- **F-H0** **Output principle.** The destination is always one PDF per job, and its contents must be viewable by the user in standard PDF apps (F-H8). The client decides which advertised format to send; airhole has no preference. Viewability is the hard requirement: airhole converts, re-encodes or re-renders whenever needed. A client's PDF is kept unchanged when it's already viewable. The log line shows the format received and whether it was converted or repaired.
+
+  | Received | Saved as |
+  |---|---|
+  | `application/pdf` | The same PDF, unchanged. Repaired or re-rendered only if it isn't viewable (F-H2). |
+  | `image/urf`, `image/pwg-raster` | One PDF page per raster page, at the page size in the raster header (F-H3). |
+  | `image/jpeg` | Printed as a page: placed on the job's media size and scaled according to `print-scaling` (F-H4). |
+
 - **F-H1** The format comes from `document-format`. If that's `application/octet-stream` or absent, it's detected from magic bytes: `%PDF-` → PDF, `UNIRAST` → URF, `RaS2` → PWG raster, `FF D8 FF` → JPEG. Anything else is rejected with `client-error-document-format-not-supported`.
-- **F-H2** **PDF passthrough.** The body is streamed to disk unchanged. Only the header is checked; the content isn't parsed or rewritten. The log line shows a page count only if it can be read cheaply (from `/Count` in the trailer's page tree); otherwise `?p`.
-- **F-H3** **URF (Apple raster) → PDF** and **PWG raster → PDF.** Pages are decoded one at a time (PackBits-style line compression) and each page becomes one full-page image XObject in the output PDF (Flate, lossless). The page size comes from the raster header (pixels ÷ dpi). Memory is bounded to about one decoded page.
-- **F-H4** **JPEG → PDF.** The JPEG bytes are embedded unchanged as a `DCTDecode` image on a page sized to the requested media, or to the image's aspect ratio if no media was given. Nothing is re-encoded.
+- **F-H2** **PDF.** The body streams to the `.part` file, then goes through a **viewability check**: the structure parses (header, xref/trailer, catalog, page tree), there's at least one page, and there's no encryption that requires a user password to open.
+  - Check passes → the file is saved byte-for-byte.
+  - Check fails → the PDF is repaired (xref rebuilt, broken objects dropped, rewritten) and checked again. If repair isn't enough, pages that can still be read are re-rendered into a new PDF.
+  - Still not viewable (e.g. unreadable, or encrypted with an unknown password) → the job ends `aborted` with `document-format-error`, so the client shows a print error. Nothing is written to the output dir; the raw data is kept only with `--dump`.
+  - The log line shows the page count, plus `repaired` / `re-rendered` when that happened.
+- **F-H3** **URF (Apple raster) → PDF** and **PWG raster → PDF.** Pages are decoded one at a time (PackBits-style line compression) and each page becomes one PDF page filled by a full-page image (Flate, `DeviceRGB` for sRGB and `DeviceGray` for gray). The page size comes from the raster header (pixels ÷ dpi), so the page has the physical size the client printed at. Memory is bounded to about one decoded page.
+- **F-H4** **JPEG → printed as a page.** As a physical printer would, airhole places the image on a page of the job's media size (`media` / `media-col`, otherwise the printer default):
+  - `print-scaling`: `auto` (default) and `fit` keep the aspect ratio and center the image on the page; `fill` fills the page and crops the overflow; `none` places it at its own size (from its dpi, 300 dpi if unknown), centered.
+  - The EXIF orientation is applied, so the image appears upright (PDF viewers ignore EXIF).
+  - The JPEG is embedded as is (`DCTDecode`, with the color space and the Adobe CMYK inversion set correctly) when standard viewers can display it. Otherwise (e.g. 12-bit or arithmetic-coded JPEG), it's decoded and re-encoded.
 - **F-H5** `compression=gzip` documents are decompressed while streaming.
 - **F-H6** Maximum document size is **1 GiB** (`client-error-request-entity-too-large` beyond that), so a misbehaving client can't fill the disk.
-- **F-H7** A PDF writer for the raster/JPEG paths is implemented in-house. It's a minimal PDF 1.7 writer: catalog, pages, image XObjects and a document info dictionary with `Title` = job name and `Producer` = `airhole <version>`. It needs no third-party PDF library.
+- **F-H7** PDFs that airhole creates (raster and JPEG paths) come from a minimal in-house PDF 1.7 writer: catalog, pages, image XObjects, and a document info dictionary with `Title` = job name and `Producer` = `airhole <version>`. Checking and repairing incoming PDFs (F-H2) uses a PDF library (§8).
+- **F-H8** **Viewer compatibility.** Every saved file opens without errors, warnings or password prompts, and displays every page upright at the right physical size, in: macOS Preview; Adobe Acrobat Reader; the built-in viewers in Chrome, Firefox (pdf.js) and Safari; and Evince/Okular (poppler). The page count matches what the client sent (raster/PDF) or one page per JPEG.
 
 ### 6.4 Output files
 
@@ -265,14 +282,15 @@ docs/                 PRD, design notes
 | IPP message encoding | `github.com/OpenPrinting/goipp` | BSD-2 |
 | Avahi over D-Bus | `github.com/godbus/dbus/v5` | BSD-2 |
 | Embedded mDNS responder | `github.com/brutella/dnssd` or `github.com/grandcat/zeroconf` (pick on subtype support + goodbye packets) | MIT |
+| PDF check, repair and re-render of incoming PDFs (F-H2) | `github.com/pdfcpu/pdfcpu` (pure Go; M0 confirms it repairs the broken-PDF fixtures) | Apache-2.0 |
 | CLI flags | stdlib `flag` or `github.com/spf13/pflag` | BSD-3 |
 
-The PDF writer, raster decoders, HTTP server, gzip and logging use the standard library and in-house code only.
+The PDF writer for raster/JPEG output, the raster decoders, HTTP server, gzip and logging use the standard library and in-house code only.
 
 ## 9. Security and privacy
 
 - **Exposure model**: open to anyone on the same L2 network, and **only while the process runs**. The banner says so, and each job logs the client IP. `--interface` limits binding/advertising (for example, to the home Wi-Fi rather than a VPN or Docker bridge).
-- **No content execution**: PDFs are stored, not parsed or rendered. Raster/JPEG are decoded with bounds-checked, fuzzed code (N6).
+- **No content execution**: nothing in a document is executed. PDFs are only parsed for the viewability check and repair (F-H2), and JavaScript, actions and embedded files are never run. The PDF checker, raster decoders and JPEG handling are bounds-checked and fuzzed (N6), and repair runs under a time and memory limit.
 - **Path safety**: the filename is built only from the sanitized job name (F-O2), so `..`, separators and leading dots can't get through. Writes go only into the output dir.
 - **Resource limits**: 1 GiB per document, one job processed at a time, at most 8 concurrent HTTP connections, and read/idle timeouts on connections.
 - **No telemetry**, no outbound network connections.
@@ -285,23 +303,24 @@ The PDF writer, raster decoders, HTTP server, gzip and logging use the standard 
 1. Unit tests: filename sanitization, sniffing, the capability → attribute/TXT generation, the job state machine, and the PDF writer (output validated with `qpdf --check` in CI).
 2. Golden tests: Get-Printer-Attributes responses compared against checked-in golden files.
 3. Decoder fixtures: URF and PWG raster samples (generated once with CUPS tools, checked in) → PDF → rasterized with `pdftoppm` and pixel-compared with the source.
-4. Fuzz targets: IPP request parsing, URF decoder, PWG decoder, the sniffer.
-5. Conformance: `ipptool -tf <fixture> ipp://localhost:<port>/ipp/print ipp-everywhere.test` (from `cups-ipp-utils`) against a running `airhole` with the `builtin` mDNS backend. **v1 must pass all tests** except those listed as known exceptions in `docs/conformance.md`.
+4. **Viewability gate (F-H8)**: every output in the fixture corpus must pass `qpdf --check` with no warnings and render every page with no errors or warnings in poppler (`pdftoppm`), MuPDF (`mutool draw`) and pdf.js (`pdfjs-dist` under Node). The corpus includes vector PDFs from iOS/macOS/Android (captured in M0), URF, PWG raster, baseline/progressive/CMYK/EXIF-rotated/12-bit JPEGs, and broken PDFs (truncated, bad xref, encrypted).
+5. Fuzz targets: IPP request parsing, URF decoder, PWG decoder, the sniffer.
+6. Conformance: `ipptool -tf <fixture> ipp://localhost:<port>/ipp/print ipp-everywhere.test` (from `cups-ipp-utils`) against a running `airhole` with the `builtin` mDNS backend. **v1 must pass all tests** except those listed as known exceptions in `docs/conformance.md`.
 
 ### Manual verification matrix (per release)
 
 | Client | Path exercised | Pass criteria |
 |---|---|---|
-| iOS / iPadOS (current and previous major) | Safari page, Photos image, Wallet pass | Printer appears ≤ 5 s; PDF saved; its content matches what was sent (compared with the `--dump` capture) |
+| iOS / iPadOS (current and previous major) | Safari page, Photos image, Wallet pass | Printer appears ≤ 5 s; the saved PDF opens in Preview and Acrobat Reader and shows exactly what was printed |
 | macOS 14 / 15 / current | Print dialog from Preview, Safari, TextEdit | Same as above; no "printer is not responding" |
-| Android 12+ (Default Print Service, and Mopria if installed) | Chrome page, Photos image | Printer appears; PDF saved |
+| Android 12+ (Default Print Service, and Mopria if installed) | Chrome page, Photos image | Printer appears; the saved PDF opens and shows what was printed |
 | Host: macOS arm64 + amd64 | `dns-sd` backend | Banner correct; Ctrl+C withdraws within 1 s (printer disappears on the client) |
 | Host: Linux with Avahi | `avahi` backend | Same |
 | Host: Linux without Avahi | `builtin` backend | Same |
 
 ### Definition of done for v1
 
-All F-* requirements implemented. CI green, including the ipptool conformance run. Manual matrix passed. A GitHub Release with four binaries + `SHA256SUMS`, and a README covering quick start, flags, firewall notes and macOS quarantine.
+All F-* requirements implemented. CI green, including the viewability gate and the ipptool conformance run. Manual matrix passed, including a spot check of outputs in every viewer listed in F-H8. A GitHub Release with four binaries + `SHA256SUMS`, and a README covering quick start, flags, firewall notes and macOS quarantine.
 
 ## 11. Release and distribution
 
@@ -316,8 +335,8 @@ All F-* requirements implemented. CI green, including the ipptool conformance ru
 | Milestone | Scope | Exit criteria |
 |---|---|---|
 | **M0 Spike** (de-risk) | Get-Printer-Attributes + Create-Job/Send-Document + `dns-sd` registration on macOS; dump whatever arrives | iPhone and Mac list the printer. The formats each client sends are recorded and captured with `--dump` as test fixtures for M2. Library choices confirmed. |
-| **M1 MVP** | PDF passthrough end to end, output naming, atomic writes, CLI/banner, Ctrl+C, `dns-sd` + `avahi` backends | U1–U3 work for PDF-sending clients on macOS and Linux-with-Avahi hosts |
-| **M2 Formats** | URF, PWG raster, JPEG → PDF; gzip; `builtin` mDNS backend | Android (U4) works; decoder fixtures and fuzzing in CI |
+| **M1 MVP** | PDF end to end with the viewability check (repair comes in M2), output naming, atomic writes, CLI/banner, Ctrl+C, `dns-sd` + `avahi` backends | U1–U3 work for PDF-sending clients on macOS and Linux-with-Avahi hosts |
+| **M2 Formats & viewability** | URF, PWG raster, JPEG printed as pages (`print-scaling`, EXIF); PDF repair/re-render; gzip; `builtin` mDNS backend | Android (U4) works; viewability gate, decoder fixtures and fuzzing in CI |
 | **M3 Hardening & release** | ipptool conformance, golden tests, status page + icons, `--verbose`/`--dump`, goreleaser, README | Definition of done (§10) |
 
 ## 13. Future candidates (explicitly out of v1)
@@ -339,7 +358,8 @@ All F-* requirements implemented. CI green, including the ipptool conformance ru
 | R3 | Host firewalls (macOS application firewall, firewalld, ufw) block 5353/UDP or the IPP port. | Not discoverable / not reachable | Startup hints (F-C5); README section. |
 | R4 | Multiple interfaces (VPN, Docker bridges, Tailscale) get advertised, so clients connect to an unreachable address. | Flaky connections | Advertise only up, non-loopback, multicast-capable interfaces; skip known virtual bridges by default; `--interface` override. |
 | R5 | Unsigned macOS binaries are blocked by Gatekeeper. | First-run friction | README instructions; notarization is a later candidate. |
-| R6 | Raster jobs produce large PDFs (about 1–5 MB per page at 300 dpi). | Disk use | Advertise 300 dpi only; lossless Flate compression. Size is inherent to what the client chose to send. |
+| R6 | Raster jobs produce large PDFs (about 1–5 MB per page at 300 dpi). | Disk use | Advertise 300 dpi only; lossless Flate compression. Size follows from what the client chose to send. |
+| R7 | A PDF that opens in one viewer fails or looks different in another (Preview, pdf.js and poppler differ in strictness), or an unusual JPEG variant doesn't display. | Output not viewable for some users | Viewability gate in CI across three renderers; edge-case fixtures; repair/re-encode fallbacks (F-H2, F-H4); manual viewer spot check per release. |
 
 ## 15. Glossary
 
