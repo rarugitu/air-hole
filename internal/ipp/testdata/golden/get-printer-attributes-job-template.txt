@@ -281,7 +281,7 @@
     ATTR "print-quality-default" enum: 4
     ATTR "print-quality-supported" enum: 3 4 5
     ATTR "print-scaling-default" keyword: auto
-    ATTR "print-scaling-supported" keyword: auto fill fit none
+    ATTR "print-scaling-supported" keyword: auto auto-fit fill fit none
     ATTR "printer-resolution-default" resolution: 300x300dpi
     ATTR "printer-resolution-supported" resolution: 300x300dpi
     ATTR "sides-default" keyword: one-sided

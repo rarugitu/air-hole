@@ -31,7 +31,7 @@ var knownExt = map[string]bool{
 	"pdf": true, "jpg": true, "jpeg": true, "png": true, "heic": true, "heif": true,
 	"gif": true, "tif": true, "tiff": true, "bmp": true, "webp": true, "txt": true,
 	"rtf": true, "doc": true, "docx": true, "xls": true, "xlsx": true, "ppt": true,
-	"pptx": true, "pages": true, "numbers": true, "key": true, "htm": true,
+	"pptx": true, "pages": true, "bin": true, "numbers": true, "key": true, "htm": true,
 	"html": true, "urf": true, "pwg": true, "odt": true, "ods": true, "odp": true,
 }
 

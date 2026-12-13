@@ -14,7 +14,11 @@ for f in "$@"; do
 	name=$(basename "$f")
 	bad=0
 	if have qpdf; then
-		if ! qpdf --check "$f" >"$OUT/qpdf" 2>&1 || grep -qi warning "$OUT/qpdf"; then
+		# Apple's Quartz writer (iOS/macOS) lists unused objects with offset
+		# 0. qpdf warns about it; every viewer ignores it, so it's allowed.
+		qpdf --check "$f" >"$OUT/qpdf" 2>&1
+		rc=$?
+		if [ $rc -eq 2 ] || grep -i warning "$OUT/qpdf" | grep -qv -e 'object has offset 0' -e 'operation succeeded with warnings'; then
 			echo "FAIL qpdf     $name"; sed 's/^/     /' "$OUT/qpdf"; bad=1
 		fi
 	fi

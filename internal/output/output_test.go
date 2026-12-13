@@ -13,6 +13,7 @@ func TestSanitizeJobName(t *testing.T) {
 		"Boarding pass":               "Boarding-pass",
 		"Invoice.pdf":                 "Invoice",
 		"photo.JPEG":                  "photo",
+		"downloadfile.bin":            "downloadfile",
 		"report.v2":                   "report.v2",
 		"":                            "untitled",
 		"   ":                         "untitled",

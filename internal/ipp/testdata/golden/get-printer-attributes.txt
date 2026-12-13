@@ -353,7 +353,7 @@
     ATTR "print-rendering-intent-default" keyword: auto
     ATTR "print-rendering-intent-supported" keyword: auto
     ATTR "print-scaling-default" keyword: auto
-    ATTR "print-scaling-supported" keyword: auto fill fit none
+    ATTR "print-scaling-supported" keyword: auto auto-fit fill fit none
     ATTR "printer-config-change-date-time" dateTime: 2000-01-01T00:00:00Z
     ATTR "printer-config-change-time" integer: 1
     ATTR "printer-current-time" dateTime: 2000-01-01T00:00:00Z

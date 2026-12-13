@@ -369,7 +369,7 @@ func unsupportedJobAttrs(job goipp.Attributes) goipp.Attributes {
 		case "print-quality":
 			check(a, oneOf("3", "4", "5"))
 		case "print-scaling":
-			check(a, oneOf("auto", "fill", "fit", "none"))
+			check(a, oneOf("auto", "auto-fit", "fill", "fit", "none"))
 		case "media":
 			check(a, func(v string) bool { _, ok := capability.LookupMedia(v); return ok })
 		}

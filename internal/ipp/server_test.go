@@ -318,6 +318,11 @@ func TestProtocolErrors(t *testing.T) {
 		t.Errorf("Validate-Job: %v", s)
 	}
 	m = p.req(goipp.OpValidateJob)
+	m.Job = goipp.Attributes{kw("print-scaling", "auto-fit")} // sent by iOS
+	if s := status(p.send(m, nil)); s != goipp.StatusOk {
+		t.Errorf("Validate-Job print-scaling=auto-fit: %v", s)
+	}
+	m = p.req(goipp.OpValidateJob)
 	m.Job = goipp.Attributes{ints("copies", goipp.TagInteger, 3)}
 	if s := status(p.send(m, nil)); s != goipp.StatusOkIgnoredOrSubstituted {
 		t.Errorf("Validate-Job copies=3: %v", s)

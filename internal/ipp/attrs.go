@@ -229,7 +229,7 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 		kw("print-rendering-intent-default", "auto"),
 		kw("print-rendering-intent-supported", "auto"),
 		kw("print-scaling-default", "auto"),
-		kw("print-scaling-supported", "auto", "fill", "fit", "none"),
+		kw("print-scaling-supported", "auto", "auto-fit", "fill", "fit", "none"),
 		dateTime("printer-config-change-date-time", upSince),
 		ints("printer-config-change-time", goipp.TagInteger, 1),
 		dateTime("printer-current-time", time.Now()),
