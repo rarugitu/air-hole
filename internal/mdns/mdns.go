@@ -1,6 +1,7 @@
 // Package mdns advertises the printer with DNS-SD over multicast DNS
 // (PRD §6.1). Backends: the system mDNSResponder through dns-sd (macOS),
-// Avahi over D-Bus (Linux), and "none" for tests.
+// Avahi over D-Bus (Linux), an embedded responder ("builtin", Linux without
+// Avahi), and "none" for tests.
 package mdns
 
 import (
@@ -41,7 +42,7 @@ type Advertiser interface {
 }
 
 // Backends accepted by --mdns.
-var Backends = []string{"auto", "dns-sd", "avahi", "none"}
+var Backends = []string{"auto", "dns-sd", "avahi", "builtin", "none"}
 
 // New returns the advertiser for a --mdns value (F-D5).
 func New(backend string) (Advertiser, error) {
@@ -52,17 +53,23 @@ func New(backend string) (Advertiser, error) {
 			return newDNSSD()
 		case "linux":
 			a, err := newAvahi()
-			if err != nil {
-				return nil, fmt.Errorf("no mDNS backend available: %w\n"+
-					"  Start avahi-daemon (e.g. `sudo systemctl start avahi-daemon`)", err)
+			if err == nil {
+				return a, nil
 			}
-			return a, nil
+			b, berr := newBuiltin()
+			if berr != nil {
+				return nil, fmt.Errorf("no mDNS backend available: %w; %w\n"+
+					"  Start avahi-daemon (e.g. `sudo systemctl start avahi-daemon`)", err, berr)
+			}
+			return b, nil
 		}
 		return nil, fmt.Errorf("no mDNS backend for %s", runtime.GOOS)
 	case "dns-sd":
 		return newDNSSD()
 	case "avahi":
 		return newAvahi()
+	case "builtin":
+		return newBuiltin()
 	case "none":
 		return none{}, nil
 	}
