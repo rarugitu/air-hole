@@ -22,7 +22,7 @@ Phones and tablets can "print" to any AirPrint printer on the LAN, but there's n
 
 ## 2. Solution summary
 
-`airhole` is a single binary you run **on demand from a terminal** on macOS or Linux. While it runs, it advertises itself on the local network as an AirPrint / IPP Everywhere printer. Every job it receives is written as a PDF into the current directory, and the file path is logged. Ctrl+C withdraws the printer from the network and exits. There's no daemon, no install step and no root.
+`airhole` is a single binary you run **on demand from a terminal** on macOS or Linux. While it runs, it advertises itself on the local network as an AirPrint / IPP Everywhere printer. Every job it receives is written as a PDF into the current directory, and the file path is logged. The client sends whatever format it chooses (PDF, Apple raster, PWG raster or JPEG). airhole doesn't prefer or assume any of them, and the saved PDF always contains exactly what was sent. Ctrl+C withdraws the printer from the network and exits. There's no daemon, no install step and no root.
 
 ```
 $ cd ~/Desktop/receipts && airhole
@@ -44,7 +44,7 @@ Withdrawn from network. 2 jobs saved.
 ### Goals (v1)
 
 1. **Zero-setup discovery.** The printer appears in the iOS/iPadOS/macOS print dialog within about 5 s of starting `airhole`, with no pairing or configuration on the client.
-2. **Faithful output.** When the client sends PDF, the file is saved byte-for-byte, so text stays selectable and graphics stay vector. Raster and JPEG jobs are wrapped losslessly into PDF.
+2. **Every job becomes a PDF holding exactly what was sent.** airhole is format-agnostic: the client picks the format, and airhole never asks for or assumes a particular one. A PDF is saved byte-for-byte. Raster and JPEG are wrapped into a PDF losslessly, with no re-encoding and no re-rendering.
 3. **On-demand console UX.** It runs in the foreground, logs one line per job and exits cleanly on Ctrl+C. Nothing is left behind (no services, no config files, no stale printer entries on the LAN).
 4. **One static binary** for darwin/linux × amd64/arm64 with no runtime dependencies beyond what the OS ships.
 5. **Standards-compliant enough** to pass the IPP Everywhere `ipptool` test suite, which also makes it work from Android (Mopria / Default Print Service).
@@ -82,6 +82,7 @@ Decisions made with the product owner while writing this PRD:
 | Distribution? | **GitHub Releases only** (prebuilt binaries + checksums) | No Homebrew tap. `go install` works but isn't documented as the primary path. macOS quarantine has to be handled in the docs (§11). |
 | File naming? | **`<YYYY-MM-DD_HHMMSS>_<job-name>.pdf`** | Sorts chronologically, keeps the document title, can't collide except within the same second (then gets a `_2` suffix). |
 | Post-save actions (`--open`, `--exec`, notification)? | **None in v1.** Log the path only. | Candidates in §13. |
+| Which format do clients have to send? | **Whatever they choose.** airhole has no preference. | Every advertised format is accepted on equal terms and wrapped as PDF. No `document-format-preferred` is advertised. What the PDF contains depends on what the client sent (a vector PDF stays vector; a raster job is saved as page images). |
 | Client verification targets? | **iOS/iPadOS, macOS, Android** | Linux CUPS desktops and Windows aren't verified in v1, but should work because they follow the same standard. |
 
 ## 6. Functional requirements
@@ -164,6 +165,7 @@ Decisions made with the product owner while writing this PRD:
 
 ### 6.3 Document handling
 
+- **F-H0** **Format-agnostic.** All formats in `document-format-supported` are first-class, and the client decides which one to send. Whatever the format, the result is a single PDF holding exactly the sent content (F-H2–F-H4), and the content is never altered, re-rendered or re-compressed lossily. The log line shows the format that was received.
 - **F-H1** The format comes from `document-format`. If that's `application/octet-stream` or absent, it's detected from magic bytes: `%PDF-` → PDF, `UNIRAST` → URF, `RaS2` → PWG raster, `FF D8 FF` → JPEG. Anything else is rejected with `client-error-document-format-not-supported`.
 - **F-H2** **PDF passthrough.** The body is streamed to disk unchanged. Only the header is checked; the content isn't parsed or rewritten. The log line shows a page count only if it can be read cheaply (from `/Count` in the trailer's page tree); otherwise `?p`.
 - **F-H3** **URF (Apple raster) → PDF** and **PWG raster → PDF.** Pages are decoded one at a time (PackBits-style line compression) and each page becomes one full-page image XObject in the output PDF (Flate, lossless). The page size comes from the raster header (pixels ÷ dpi). Memory is bounded to about one decoded page.
@@ -290,7 +292,7 @@ The PDF writer, raster decoders, HTTP server, gzip and logging use the standard 
 
 | Client | Path exercised | Pass criteria |
 |---|---|---|
-| iOS / iPadOS (current and previous major) | Safari page, Photos image, Wallet pass | Printer appears ≤ 5 s; PDF saved; Safari output has selectable text |
+| iOS / iPadOS (current and previous major) | Safari page, Photos image, Wallet pass | Printer appears ≤ 5 s; PDF saved; its content matches what was sent (compared with the `--dump` capture) |
 | macOS 14 / 15 / current | Print dialog from Preview, Safari, TextEdit | Same as above; no "printer is not responding" |
 | Android 12+ (Default Print Service, and Mopria if installed) | Chrome page, Photos image | Printer appears; PDF saved |
 | Host: macOS arm64 + amd64 | `dns-sd` backend | Banner correct; Ctrl+C withdraws within 1 s (printer disappears on the client) |
@@ -313,7 +315,7 @@ All F-* requirements implemented. CI green, including the ipptool conformance ru
 
 | Milestone | Scope | Exit criteria |
 |---|---|---|
-| **M0 Spike** (de-risk) | Get-Printer-Attributes + Create-Job/Send-Document + `dns-sd` registration on macOS; dump whatever arrives | iPhone and Mac list the printer. **We record which `document-format` iOS, macOS and Android actually send** (expected: PDF when advertised; see R1). Library choices confirmed. |
+| **M0 Spike** (de-risk) | Get-Printer-Attributes + Create-Job/Send-Document + `dns-sd` registration on macOS; dump whatever arrives | iPhone and Mac list the printer. The formats each client sends are recorded and captured with `--dump` as test fixtures for M2. Library choices confirmed. |
 | **M1 MVP** | PDF passthrough end to end, output naming, atomic writes, CLI/banner, Ctrl+C, `dns-sd` + `avahi` backends | U1–U3 work for PDF-sending clients on macOS and Linux-with-Avahi hosts |
 | **M2 Formats** | URF, PWG raster, JPEG → PDF; gzip; `builtin` mDNS backend | Android (U4) works; decoder fixtures and fuzzing in CI |
 | **M3 Hardening & release** | ipptool conformance, golden tests, status page + icons, `--verbose`/`--dump`, goreleaser, README | Definition of done (§10) |
@@ -332,13 +334,12 @@ All F-* requirements implemented. CI green, including the ipptool conformance ru
 
 | ID | Risk / assumption | Impact | Mitigation |
 |---|---|---|---|
-| R1 | **Assumption**: iOS, macOS and Android send `application/pdf` when it's advertised. If iOS sends URF instead, output is raster-only (no selectable text). | Output quality for U1 | M0 spike measures it. If needed, adjust format preference and attributes (e.g. as real PDF-capable printers do) and document the behavior. |
-| R2 | iOS silently ignores printers whose attributes don't match what it expects (strict AirPrint checks). | Printer not shown | Mirror `ippeveprinter`'s attribute set; ipptool conformance in CI; `--verbose` to see what the client asks for. |
-| R3 | mDNS conflicts on Linux: Avahi is absent while `systemd-resolved` has `MulticastDNS=yes`, or another responder holds 5353. | Not discoverable | Backend auto-detection + `--mdns` override; clear error and hint at startup. |
-| R4 | Host firewalls (macOS application firewall, firewalld, ufw) block 5353/UDP or the IPP port. | Not discoverable / not reachable | Startup hints (F-C5); README section. |
-| R5 | Multiple interfaces (VPN, Docker bridges, Tailscale) get advertised, so clients connect to an unreachable address. | Flaky connections | Advertise only up, non-loopback, multicast-capable interfaces; skip known virtual bridges by default; `--interface` override. |
-| R6 | Unsigned macOS binaries are blocked by Gatekeeper. | First-run friction | README instructions; notarization is a later candidate. |
-| R7 | Raster jobs produce large PDFs (about 1–5 MB per page at 300 dpi). | Disk use | Advertise 300 dpi only; Flate compression; PDF preferred whenever the client supports it. |
+| R1 | iOS silently ignores printers whose attributes don't match what it expects (strict AirPrint checks). | Printer not shown | Mirror `ippeveprinter`'s attribute set; ipptool conformance in CI; `--verbose` to see what the client asks for. |
+| R2 | mDNS conflicts on Linux: Avahi is absent while `systemd-resolved` has `MulticastDNS=yes`, or another responder holds 5353. | Not discoverable | Backend auto-detection + `--mdns` override; clear error and hint at startup. |
+| R3 | Host firewalls (macOS application firewall, firewalld, ufw) block 5353/UDP or the IPP port. | Not discoverable / not reachable | Startup hints (F-C5); README section. |
+| R4 | Multiple interfaces (VPN, Docker bridges, Tailscale) get advertised, so clients connect to an unreachable address. | Flaky connections | Advertise only up, non-loopback, multicast-capable interfaces; skip known virtual bridges by default; `--interface` override. |
+| R5 | Unsigned macOS binaries are blocked by Gatekeeper. | First-run friction | README instructions; notarization is a later candidate. |
+| R6 | Raster jobs produce large PDFs (about 1–5 MB per page at 300 dpi). | Disk use | Advertise 300 dpi only; lossless Flate compression. Size is inherent to what the client chose to send. |
 
 ## 15. Glossary
 
