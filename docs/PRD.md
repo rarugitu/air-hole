@@ -83,7 +83,7 @@ Decisions made with the product owner while writing this PRD:
 | File naming? | **`<YYYY-MM-DD_HHMMSS>_<job-name>.pdf`** | Sorts chronologically, keeps the document title, can't collide except within the same second (then gets a `_2` suffix). |
 | Post-save actions (`--open`, `--exec`, notification)? | **None in v1.** Log the path only. | Candidates in §13. |
 | Which format do clients send, and what's in the saved file? | **Whatever they choose; the output is always a PDF that standard apps can open and display.** | No format is preferred (no `document-format-preferred`). Viewability is the hard requirement, and converting or re-rendering is allowed whenever it's needed. PDF stays the same, JPEG is printed as a page, raster pages become PDF pages (F-H0). |
-| What if an incoming PDF won't open in standard apps? | **Make it viewable (repair or re-render). If that's impossible, fail the job.** | The client shows a print error and can retry. Nothing unviewable is written to the output dir (F-H2). |
+| What if an incoming PDF won't open in standard apps? | **Make it viewable (repair or re-render). If that's impossible, or the PDF needs a password to open, fail the job.** | The client shows a print error and can retry. Nothing unviewable is written to the output dir (F-H2). |
 | Client verification targets? | **iOS/iPadOS, macOS, Android** | Linux CUPS desktops and Windows aren't verified in v1, but should work because they follow the same standard. |
 
 ## 6. Functional requirements
@@ -179,7 +179,8 @@ Decisions made with the product owner while writing this PRD:
 - **F-H2** **PDF.** The body streams to the `.part` file, then goes through a **viewability check**: the structure parses (header, xref/trailer, catalog, page tree), there's at least one page, and there's no encryption that requires a user password to open.
   - Check passes → the file is saved byte-for-byte.
   - Check fails → the PDF is repaired (xref rebuilt, broken objects dropped, rewritten) and checked again. If repair isn't enough, pages that can still be read are re-rendered into a new PDF.
-  - Still not viewable (e.g. unreadable, or encrypted with an unknown password) → the job ends `aborted` with `document-format-error`, so the client shows a print error. Nothing is written to the output dir; the raw data is kept only with `--dump`.
+  - Password-protected (needs a password to open) → the job fails straight away, with no repair attempt. A PDF with only an owner password (permission restrictions) opens without a prompt, so it counts as viewable and is saved.
+  - Still not viewable after repair → the job ends `aborted` with `document-format-error`, so the client shows a print error. Nothing is written to the output dir; the raw data is kept only with `--dump`.
   - The log line shows the page count, plus `repaired` / `re-rendered` when that happened.
 - **F-H3** **URF (Apple raster) → PDF** and **PWG raster → PDF.** Pages are decoded one at a time (PackBits-style line compression) and each page becomes one PDF page filled by a full-page image (Flate, `DeviceRGB` for sRGB and `DeviceGray` for gray). The page size comes from the raster header (pixels ÷ dpi), so the page has the physical size the client printed at. Memory is bounded to about one decoded page.
 - **F-H4** **JPEG → printed as a page.** As a physical printer would, airhole places the image on a page of the job's media size (`media` / `media-col`, otherwise the printer default):
