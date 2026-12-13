@@ -1,5 +1,6 @@
 # goreleaser configuration (PRD §11): GitHub Releases only, triggered by a v*
-# tag through .github/workflows/release.yml.
+# tag, created automatically after each merge to main by
+# .github/workflows/release.yml.
 # Check it with: go run github.com/goreleaser/goreleaser/v2@latest check
 version: 2
 
@@ -26,10 +27,17 @@ archives:
     files:
       - README.md
       - LICENSE
+  # The bare binaries too, with stable names, so they can be downloaded and
+  # run directly, e.g.
+  # https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-darwin-arm64
+  - id: binaries
+    formats: [binary]
+    name_template: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
 
 checksum:
   name_template: SHA256SUMS
   algorithm: sha256
+  ids: [air-hole, binaries]
 
 changelog:
   sort: asc

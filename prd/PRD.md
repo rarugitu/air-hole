@@ -329,7 +329,7 @@ All F-* requirements implemented. CI green, including the viewability gate and t
 
 ## 11. Release and distribution
 
-- **GitHub Releases only.** `goreleaser` builds `air-hole_<ver>_{darwin,linux}_{amd64,arm64}.tar.gz` + `SHA256SUMS`, triggered by a `v*` tag.
+- **GitHub Releases only, published automatically.** After every merge to `main` that passes CI, the Release workflow picks the next version from the commit messages (Conventional Commits), tags the commit and runs `goreleaser`. It publishes ready-to-run binaries with stable names (`air-hole-{darwin,linux}-{amd64,arm64}`, so `releases/latest/download/…` links always point to the newest), `air-hole_<ver>_<os>_<arch>.tar.gz` archives and `SHA256SUMS`. A hand-pushed `v*` tag or a manual run also releases.
 - Versioning: SemVer, injected via `-ldflags`. `air-hole --version` prints the version, commit and build date.
 - **macOS Gatekeeper**: release binaries are unsigned in v1, so a browser-downloaded binary is quarantined. The README documents `xattr -d com.apple.quarantine ./air-hole` (not needed when downloaded with `curl`). Signing and notarization are a later candidate (§13).
 - **macOS application firewall**: if it's on, the first run triggers an "accept incoming connections" prompt. The README explains this.

@@ -1,40 +1,100 @@
 name: Release
 
-# Pushing a v* tag builds the release archives with goreleaser and publishes
-# them, with SHA256SUMS, as a GitHub Release (PRD §11).
+# Publishes a GitHub Release with ready-to-run binaries (PRD §11):
+# - automatically after every merge to main, once CI has passed on that
+#   commit: the version is bumped from the commit messages
+#   (scripts/next-version.sh) and the tag is created here;
+# - when a v* tag is pushed by hand;
+# - on demand (Actions → Release → Run workflow), for the head of main.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    # After CI: only for a successful run triggered by a push to main
+    # (a merged PR), never for PR runs.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       # actions/checkout can't fetch from SHA-256 repositories yet. goreleaser
-      # needs the full history and the tags (changelog, previous tag).
+      # needs the full history and the tags (version, changelog).
       - name: checkout (SHA-256 repository)
         env:
           TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
-          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --tags origin \
-            "+refs/heads/*:refs/remotes/origin/*"
-          git checkout -q "$GITHUB_SHA"
-          git describe --tags --exact-match
+          git config http.extraheader "AUTHORIZATION: basic $auth"
+          git fetch -q --tags origin "+refs/heads/*:refs/remotes/origin/*"
+          git checkout -q "$SHA"
+
+      - name: pick the version
+        id: version
+        run: |
+          if tag=$(git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null); then
+            echo "HEAD is already tagged $tag"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            tag=$(./scripts/next-version.sh)
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$tag" ]; then
+            echo "nothing to release"
+            exit 1
+          fi
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag already exists; skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - uses: actions/setup-go@v5
+        if: steps.version.outputs.skip != 'true'
         with:
           go-version-file: go.mod
+
       - name: test
+        if: steps.version.outputs.skip != 'true'
         run: go test ./...
+
+      # Tags pushed with the workflow token don't start other workflows, so
+      # this doesn't trigger a second release through the tag trigger.
+      - name: create the tag
+        if: steps.version.outputs.skip != 'true' && steps.version.outputs.new == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$TAG" -m "$TAG"
+          git push -q origin "refs/tags/$TAG"
+
       - uses: goreleaser/goreleaser-action@v6
+        if: steps.version.outputs.skip != 'true'
         with:
           distribution: goreleaser
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ steps.version.outputs.tag }}

@@ -34,17 +34,24 @@ Milestones M0–M3 of the PRD are implemented:
 
 ## Download
 
-Prebuilt binaries for macOS and Linux (Intel and ARM) are on the [GitHub Releases](https://github.com/rarugitu/air-hole/releases) page, as `air-hole_<version>_<os>_<arch>.tar.gz` plus a `SHA256SUMS` file:
+Every merge to `main` publishes a [GitHub Release](https://github.com/rarugitu/air-hole/releases) with ready-to-run binaries. The latest one is always at the same address:
+
+| Platform | Download |
+|---|---|
+| macOS, Apple Silicon | [air-hole-darwin-arm64](https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-darwin-arm64) |
+| macOS, Intel | [air-hole-darwin-amd64](https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-darwin-amd64) |
+| Linux, ARM64 | [air-hole-linux-arm64](https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-linux-arm64) |
+| Linux, x86-64 | [air-hole-linux-amd64](https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-linux-amd64) |
 
 ```sh
-curl -LO https://github.com/rarugitu/air-hole/releases/download/v0.1.0/air-hole_0.1.0_darwin_arm64.tar.gz
-curl -LO https://github.com/rarugitu/air-hole/releases/download/v0.1.0/SHA256SUMS
-grep darwin_arm64 SHA256SUMS | shasum -a 256 -c
-tar xzf air-hole_0.1.0_darwin_arm64.tar.gz
-./air-hole
+curl -LO https://github.com/rarugitu/air-hole/releases/latest/download/air-hole-darwin-arm64
+chmod +x air-hole-darwin-arm64
+./air-hole-darwin-arm64
 ```
 
-The macOS binaries aren't signed or notarized. A binary downloaded with a browser is quarantined by Gatekeeper and won't start; clear that with `xattr -d com.apple.quarantine ./air-hole`. Downloads made with `curl` aren't quarantined.
+Each release also has `air-hole_<version>_<os>_<arch>.tar.gz` archives (binary, README, LICENSE) and a `SHA256SUMS` file covering everything (`shasum -a 256 -c SHA256SUMS --ignore-missing`).
+
+The macOS binaries aren't signed or notarized. A binary downloaded with a browser is quarantined by Gatekeeper and won't start; clear that with `xattr -d com.apple.quarantine ./air-hole-darwin-arm64`. Downloads made with `curl` aren't quarantined.
 
 With Go installed, `go install github.com/rarugitu/air-hole/cmd/air-hole@latest` also works.
 
@@ -97,7 +104,9 @@ make smoke    # end-to-end with CUPS ipptool (apt install cups-ipp-utils qpdf)
 
 ### Releasing
 
-Push a `v*` tag (for example `git tag v0.1.0 && git push origin v0.1.0`). The release workflow runs [goreleaser](https://goreleaser.com) with `.goreleaser.yaml`, which builds the four archives and `SHA256SUMS` and publishes them as a GitHub Release. Check the configuration locally with `go run github.com/goreleaser/goreleaser/v2@latest check`.
+Releases are automatic: after a PR is merged and CI passes on `main`, the Release workflow tags the commit and publishes the binaries with [goreleaser](https://goreleaser.com) (`.goreleaser.yaml`). The version follows the commit messages since the last release ([Conventional Commits](https://www.conventionalcommits.org)): `feat:` bumps the minor version, a breaking change (`feat!:` or `BREAKING CHANGE`) the major one (the minor one before 1.0), anything else the patch version. The first release is `v0.1.0`; `scripts/next-version.sh` prints the next one.
+
+A release can also be made by pushing a `v*` tag by hand, or with Actions → Release → Run workflow. Check the goreleaser configuration with `go run github.com/goreleaser/goreleaser/v2@latest check`.
 
 ## License
 
