@@ -207,7 +207,7 @@ func parseFlags(args []string, stdout, stderr io.Writer) (opts options, code int
 	fs.IntVarP(&opts.port, "port", "p", defaultPort, "IPP/HTTP port (falls back to a free port if busy and not set)")
 	fs.StringVar(&opts.paper, "paper", "", "default paper size: a4 or letter (default: from locale)")
 	fs.StringArrayVarP(&opts.interfaces, "interface", "i", nil, "bind and advertise only on this interface (repeatable)")
-	fs.StringVar(&opts.mdns, "mdns", "auto", "mDNS backend: auto, dns-sd, avahi or none (testing: no advertising)")
+	fs.StringVar(&opts.mdns, "mdns", "auto", "mDNS backend: auto, dns-sd, avahi, builtin or none (testing: no advertising)")
 	fs.BoolVarP(&opts.verbose, "verbose", "v", false, "log every IPP operation")
 	fs.StringVar(&opts.dump, "dump", "", "also save raw IPP requests and documents to `DIR` (troubleshooting)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
@@ -367,7 +367,7 @@ func printBanner(w io.Writer, b banner) {
 	fmt.Fprintf(w, "  url      %s\n", b.url)
 	fmt.Fprintf(w, "  saving   %s\n", b.dir)
 	fmt.Fprintf(w, "  paper    %s\n", b.paper)
-	fmt.Fprintf(w, "  accepts  PDF (Apple raster, PWG raster and JPEG are coming in a later version)\n")
+	fmt.Fprintf(w, "  accepts  PDF (kept as sent) · Apple raster · PWG raster · JPEG\n")
 	fmt.Fprintf(w, "Ready. Print from any iPhone, iPad, Mac or Android device on this network. Ctrl+C to stop.\n\n")
 }
 

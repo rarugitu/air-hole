@@ -231,7 +231,8 @@ func TestFailures(t *testing.T) {
 		{"password", fixture(t, "user-password.pdf"), "application/pdf", goipp.StatusErrorDocumentPassword},
 		{"garbage", fixture(t, "garbage.pdf"), "application/pdf", goipp.StatusErrorDocumentFormatError},
 		{"truncated", fixture(t, "truncated.pdf"), "application/pdf", goipp.StatusErrorDocumentFormatError},
-		{"jpeg-not-yet", []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00"), "image/jpeg", goipp.StatusErrorDocumentUnprintable},
+		{"broken-jpeg", []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00"), "image/jpeg", goipp.StatusErrorDocumentFormatError},
+		{"broken-urf", []byte("UNIRAST\x00\x00\x00\x00\x01"), "image/urf", goipp.StatusErrorDocumentFormatError},
 		{"unknown-data", []byte("GIF89a......"), "application/octet-stream", goipp.StatusErrorDocumentFormatError},
 		{"unsupported-format", []byte("x"), "text/plain", goipp.StatusErrorDocumentFormatNotSupported},
 	}

@@ -1,0 +1,40 @@
+name: Release
+
+# Pushing a v* tag builds the release archives with goreleaser and publishes
+# them, with SHA256SUMS, as a GitHub Release (PRD §11).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout can't fetch from SHA-256 repositories yet. goreleaser
+      # needs the full history and the tags (changelog, previous tag).
+      - name: checkout (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --tags origin \
+            "+refs/heads/*:refs/remotes/origin/*"
+          git checkout -q "$GITHUB_SHA"
+          git describe --tags --exact-match
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ./...
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

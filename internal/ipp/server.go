@@ -25,6 +25,7 @@ import (
 	"github.com/rarugitu/air-hole/internal/convert"
 	"github.com/rarugitu/air-hole/internal/jobs"
 	"github.com/rarugitu/air-hole/internal/output"
+	"github.com/rarugitu/air-hole/internal/web"
 )
 
 // DefaultMaxDocument is the largest document accepted (F-H6).
@@ -52,6 +53,7 @@ type Server struct {
 	mu           sync.Mutex
 	stateChange  time.Time
 	shuttingDown bool
+	tickets      map[int]ticket // job template values per job
 }
 
 // New returns a server.
@@ -370,8 +372,6 @@ func unsupportedJobAttrs(job goipp.Attributes) goipp.Attributes {
 			check(a, oneOf("auto", "fill", "fit", "none"))
 		case "media":
 			check(a, func(v string) bool { _, ok := capability.LookupMedia(v); return ok })
-		case "page-ranges":
-			out = append(out, a)
 		}
 	}
 	return out
@@ -412,6 +412,7 @@ func (s *Server) createJob(rq *request) *goipp.Message {
 	if err != nil {
 		return rq.response(goipp.StatusErrorNotAcceptingJobs, err.Error())
 	}
+	s.setTicket(j.ID, parseTicket(rq.msg.Job))
 	s.verbosef("job %d created for %q", j.ID, j.Name)
 	return s.jobResponse(rq, j, unsupported, goipp.StatusOk)
 }
@@ -425,6 +426,7 @@ func (s *Server) printJob(rq *request) *goipp.Message {
 	if err != nil {
 		return rq.response(goipp.StatusErrorNotAcceptingJobs, err.Error())
 	}
+	s.setTicket(j.ID, parseTicket(rq.msg.Job))
 	return s.runDocument(rq, j.ID, unsupported)
 }
 
@@ -690,8 +692,11 @@ func (s *Server) jobAttributes(host string, j jobs.Job) goipp.Attributes {
 	return attrs
 }
 
-// serveStatus is the read-only status page (F-I5).
+// serveStatus is the read-only status page (F-I5) and the printer icons.
 func (s *Server) serveStatus(w http.ResponseWriter, r *http.Request) {
+	if web.ServeIcon(w, r, r.URL.Path) {
+		return
+	}
 	if p := strings.TrimSuffix(r.URL.Path, "/"); p != "" && p != capability.ResourcePath {
 		http.NotFound(w, r)
 		return
@@ -702,7 +707,7 @@ func (s *Server) serveStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'>"+
-		"<title>%s</title><style>body{font:15px system-ui,sans-serif;margin:2em;max-width:50em}"+
+		"<title>%s</title><link rel=icon href=/icon-48.png><style>body{font:15px system-ui,sans-serif;margin:2em;max-width:50em}"+
 		"td,th{padding:.25em .75em;text-align:left;border-bottom:1px solid #ddd}</style></head><body>",
 		html.EscapeString(name))
 	fmt.Fprintf(&b, "<h1>%s</h1><p>%s · saving to <code>%s</code></p>",

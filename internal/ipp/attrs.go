@@ -7,6 +7,7 @@ import (
 	"github.com/OpenPrinting/goipp"
 
 	"github.com/rarugitu/air-hole/internal/capability"
+	"github.com/rarugitu/air-hole/internal/web"
 )
 
 // Attribute helpers.
@@ -154,6 +155,10 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 	}
 	upSince := s.started
 	maxKB := int(s.cfg.MaxDocument / 1024)
+	var icons []string
+	for _, n := range web.IconSizes {
+		icons = append(icons, "http://"+st.host+web.IconPath(n))
+	}
 
 	return goipp.Attributes{
 		strs("charset-configured", goipp.TagCharset, "utf-8"),
@@ -174,7 +179,7 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 		kw("job-creation-attributes-supported",
 			"copies", "document-format", "job-name", "media", "media-col",
 			"orientation-requested", "output-bin", "print-color-mode",
-			"print-content-optimize", "print-quality", "print-scaling",
+			"page-ranges", "print-content-optimize", "print-quality", "print-scaling",
 			"printer-resolution", "sides"),
 		boolean("job-ids-supported", true),
 		rng("jpeg-k-octets-supported", 0, maxKB),
@@ -205,7 +210,10 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 		ints("orientation-requested-supported", goipp.TagEnum, 3, 4, 5, 6),
 		kw("output-bin-default", "face-up"),
 		kw("output-bin-supported", "face-up"),
-		boolean("page-ranges-supported", false),
+		// "document-numbers" is the PWG 5100.6 keyword; ipptool's
+		// ipp-everywhere.test and ippeveprinter use "document-number".
+		kw("overrides-supported", "document-number", "document-numbers", "pages"),
+		boolean("page-ranges-supported", true),
 		ints("pages-per-minute", goipp.TagInteger, 60),
 		ints("pages-per-minute-color", goipp.TagInteger, 60),
 		rng("pdf-k-octets-supported", 0, maxKB),
@@ -232,6 +240,7 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 		octets("printer-firmware-version", cfg.Version),
 		goipp.MakeAttr("printer-geo-location", goipp.TagUnknown, goipp.Void{}),
 		kw("printer-get-attributes-supported", "document-format"),
+		strs("printer-icons", goipp.TagURI, icons...),
 		strs("printer-info", goipp.TagText, cfg.Name),
 		octets("printer-input-tray", "type=other;mediafeed=0;mediaxfeed=0;maxcapacity=-2;level=-2;status=0;name=auto;"),
 		boolean("printer-is-accepting-jobs", st.accepting),
@@ -250,6 +259,10 @@ func (s *Server) printerAttributes(st printerState) goipp.Attributes {
 		ints("printer-state-change-time", goipp.TagInteger, s.upTimeAt(s.stateChanged())),
 		strs("printer-state-message", goipp.TagText, stateMessage(st)),
 		kw("printer-state-reasons", "none"),
+		// The supply is the virtual "paper" of a PDF printer: disk space.
+		octets("printer-supply", "index=1;class=unknown;type=other;unit=percent;level=100;colorantname=unknown;"),
+		strs("printer-supply-description", goipp.TagText, "Disk space"),
+		strs("printer-supply-info-uri", goipp.TagURI, moreInfo),
 		ints("printer-up-time", goipp.TagInteger, s.upTime()),
 		strs("printer-uri-supported", goipp.TagURI, printerURI),
 		strs("printer-uuid", goipp.TagURI, "urn:uuid:"+cfg.UUID),

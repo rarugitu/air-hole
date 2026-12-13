@@ -23,6 +23,7 @@ import (
 type docOutcome struct {
 	status  goipp.Status // error status for a failed job, 0 otherwise
 	warning string
+	note    string // e.g. "repaired", shown after the file name
 	failure string // short reason shown in the console
 }
 
@@ -107,72 +108,164 @@ func (s *Server) receive(ctx context.Context, id int, rq *request, declared, com
 		in = io.TeeReader(br, dump)
 	}
 
-	if format != convert.PDF {
-		// M1 saves PDFs; raster and JPEG conversion comes in M2.
-		n, _ := io.Copy(io.Discard, in)
-		msg := fmt.Sprintf("%s documents can't be saved yet (conversion comes in a later version)", convert.Short(format))
-		r := aborted("document-unprintable-error", msg)
-		r.Format, r.Size = format, n
-		return r, docOutcome{status: goipp.StatusErrorDocumentUnprintable, failure: msg}
-	}
+	j, _ := s.cfg.Jobs.Get(id)
+	t := s.takeTicket(id)
+	t = mergeTicket(t, parseTicket(rq.msg.Job, rq.msg.Operation))
 
 	part, err := s.cfg.Out.Create(id)
 	if err != nil {
+		io.Copy(io.Discard, in)
 		r := aborted("aborted-by-system", "can't write to the output directory")
 		r.Format = format
 		return r, docOutcome{status: goipp.StatusErrorInternal, failure: err.Error()}
 	}
-	n, err := io.Copy(part, in)
+	cr := &countingReader{r: in}
+	var convErr error
+	switch format {
+	case convert.PDF:
+		_, convErr = io.Copy(part, cr)
+	case convert.URF, convert.PWGRaster:
+		_, convErr = convert.ConvertRaster(ctx, format, cr, part, j.Name)
+	case convert.JPEG:
+		w, h := t.pageSizePoints(s.cfg.Paper)
+		_, convErr = convert.ConvertJPEG(ctx, cr, part, convert.JPEGOptions{
+			PageWidth: w, PageHeight: h, Scaling: t.Scaling, Title: j.Name,
+		})
+	}
+	// Converters may stop early; read the rest so --dump has it all and
+	// the connection can be reused.
+	if convErr == nil || format != convert.PDF {
+		io.Copy(io.Discard, cr)
+	}
+	n := cr.n
 	result := func(state jobs.State, reason, msg string) jobs.Result {
 		return jobs.Result{State: state, Reasons: []string{reason}, Message: msg, Format: format, Size: n}
+	}
+	fail := func(reason, msg string, status goipp.Status) (jobs.Result, docOutcome) {
+		part.Abort()
+		return result(jobs.Aborted, reason, msg), docOutcome{status: status, failure: msg}
 	}
 	switch {
 	case ctx.Err() != nil:
 		part.Abort()
 		return result(jobs.Canceled, "job-canceled-by-user", "canceled"), docOutcome{failure: "canceled"}
-	case errors.Is(err, errTooLarge):
-		part.Abort()
-		msg := fmt.Sprintf("document larger than %d MiB", s.cfg.MaxDocument>>20)
-		return result(jobs.Aborted, "aborted-by-system", msg), docOutcome{status: goipp.StatusErrorRequestEntity, failure: msg}
-	case err != nil:
-		part.Abort()
-		msg := "receiving the document failed: " + err.Error()
-		return result(jobs.Aborted, "aborted-by-system", msg), docOutcome{status: goipp.StatusErrorDocumentAccess, failure: msg}
+	case lim.n > lim.max:
+		return fail("aborted-by-system", fmt.Sprintf("document larger than %d MiB", s.cfg.MaxDocument>>20), goipp.StatusErrorRequestEntity)
+	case errors.Is(convErr, convert.ErrNotViewable):
+		s.verbosef("job %d: %v", id, convErr)
+		return fail("document-format-error",
+			fmt.Sprintf("the %s data can't be turned into a viewable PDF", convert.Short(format)), goipp.StatusErrorDocumentFormatError)
+	case convErr != nil:
+		return fail("aborted-by-system", "receiving the document failed: "+convErr.Error(), goipp.StatusErrorDocumentAccess)
 	}
 
+	// Viewability check (F-H2, F-H8); a PDF from the client gets repaired
+	// when it fails.
+	out := docOutcome{}
 	if _, err := part.Seek(0, io.SeekStart); err != nil {
-		part.Abort()
-		return result(jobs.Aborted, "aborted-by-system", err.Error()), docOutcome{status: goipp.StatusErrorInternal, failure: err.Error()}
+		return fail("aborted-by-system", err.Error(), goipp.StatusErrorInternal)
 	}
 	check, err := convert.CheckPDF(ctx, part.File)
+	if errors.Is(err, convert.ErrNotViewable) && format == convert.PDF {
+		s.verbosef("job %d: %v; repairing", id, err)
+		fixed, ferr := s.cfg.Out.Create(id)
+		if ferr != nil {
+			return fail("aborted-by-system", ferr.Error(), goipp.StatusErrorInternal)
+		}
+		part.Seek(0, io.SeekStart)
+		rep, rerr := convert.RepairPDF(ctx, part.File, fixed)
+		part.Abort()
+		part = fixed
+		if rerr != nil {
+			err = rerr
+		} else {
+			part.Seek(0, io.SeekStart)
+			check, err = convert.CheckPDF(ctx, part.File)
+			out.note = "repaired"
+			if rep.Dropped > 0 {
+				out.note = fmt.Sprintf("repaired; %d unreadable %s left out", rep.Dropped, plural(rep.Dropped, "page", "pages"))
+			}
+		}
+	}
 	switch {
 	case ctx.Err() != nil:
 		part.Abort()
 		return result(jobs.Canceled, "job-canceled-by-user", "canceled"), docOutcome{failure: "canceled"}
 	case errors.Is(err, convert.ErrPasswordProtected):
-		part.Abort()
-		msg := "the PDF is password-protected"
-		return result(jobs.Aborted, "document-password-error", msg), docOutcome{status: goipp.StatusErrorDocumentPassword, failure: msg}
+		return fail("document-password-error", "the PDF is password-protected", goipp.StatusErrorDocumentPassword)
 	case err != nil:
-		part.Abort()
-		msg := "the PDF can't be opened by PDF viewers"
 		s.verbosef("job %d: %v", id, err)
-		return result(jobs.Aborted, "document-format-error", msg), docOutcome{status: goipp.StatusErrorDocumentFormatError, failure: msg}
+		return fail("document-format-error", "the PDF can't be opened by PDF viewers", goipp.StatusErrorDocumentFormatError)
+	}
+	pages := check.Pages
+	out.warning = check.Warning
+
+	// page-ranges (PDF documents; raster and JPEG clients send only the
+	// pages they print).
+	if len(t.PageRanges) > 0 && format == convert.PDF {
+		sel, serr := s.cfg.Out.Create(id)
+		if serr != nil {
+			return fail("aborted-by-system", serr.Error(), goipp.StatusErrorInternal)
+		}
+		part.Seek(0, io.SeekStart)
+		np, perr := convert.SelectPages(ctx, part.File, sel, pages, t.PageRanges)
+		switch {
+		case errors.Is(perr, convert.ErrNoPagesSelected):
+			sel.Abort()
+			return fail("document-format-error", "page-ranges select none of the document's pages", goipp.StatusErrorAttributesOrValues)
+		case perr != nil:
+			sel.Abort()
+			out.warning = "page-ranges ignored: " + perr.Error()
+		default:
+			part.Abort()
+			part = sel
+			pages = np
+		}
 	}
 
-	j, _ := s.cfg.Jobs.Get(id)
 	final, err := part.Commit(time.Now(), j.Name)
 	if err != nil {
 		msg := "saving the PDF failed: " + err.Error()
 		return result(jobs.Aborted, "aborted-by-system", msg), docOutcome{status: goipp.StatusErrorInternal, failure: msg}
 	}
 	r := result(jobs.Completed, "job-completed-successfully", "saved as "+filepath.Base(final))
-	r.Pages, r.File = check.Pages, final
-	out := docOutcome{warning: check.Warning}
-	if check.Warning != "" {
+	r.Pages, r.File = pages, final
+	if out.warning != "" {
 		r.Reasons = append(r.Reasons, "job-completed-with-warnings")
 	}
 	return r, out
+}
+
+// mergeTicket lets values given with the document override the job's.
+func mergeTicket(base, over ticket) ticket {
+	if over.Width > 0 {
+		base.Width, base.Height = over.Width, over.Height
+	}
+	if over.Scaling != "" {
+		base.Scaling = over.Scaling
+	}
+	if len(over.PageRanges) > 0 {
+		base.PageRanges = over.PageRanges
+	}
+	return base
+}
+
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // logJob prints the console line for a finished job (F-C1).
@@ -189,7 +282,11 @@ func (s *Server) logJob(j jobs.Job, o docOutcome) {
 		if j.Pages > 0 {
 			pages = fmt.Sprintf("%dp", j.Pages)
 		}
-		s.cfg.Log.Printf("%s %s  %s  → %s", head, pages, humanSize(j.Size), filepath.Base(j.File))
+		note := ""
+		if o.note != "" {
+			note = "  (" + o.note + ")"
+		}
+		s.cfg.Log.Printf("%s %s  %s  → %s%s", head, pages, humanSize(j.Size), filepath.Base(j.File), note)
 		if o.warning != "" {
 			s.cfg.Log.Printf("          warning: %s", o.warning)
 		}
