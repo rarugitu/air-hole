@@ -58,8 +58,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: install ipptool and qpdf
-        run: sudo apt-get update && sudo apt-get install -y cups-ipp-utils qpdf
+      - name: install ipptool and PDF viewers for the viewability gate
+        run: sudo apt-get update && sudo apt-get install -y cups-ipp-utils qpdf poppler-utils mupdf-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: install pdf.js
+        run: npm install --no-save --no-package-lock pdfjs-dist
       - name: smoke test
         run: make smoke
 
